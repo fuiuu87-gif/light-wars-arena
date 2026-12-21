@@ -112,6 +112,13 @@ function makePlayer(socket, room, message) {
     ? counts.blue <= counts.red ? "blue" : "red"
     : message.team === "red" ? "red" : "blue";
   const isBot = !socket;
+  const spawnSlot = counts[team];
+  const spawnColumn = spawnSlot % 3;
+  const spawnRow = Math.floor(spawnSlot / 3);
+  const teamSpawnX = team === "blue" ? -12 + spawnColumn * 4 : 12 - spawnColumn * 4;
+  const teamSpawnZ = team === "blue" ? -22 + spawnRow * 3 : 22 - spawnRow * 3;
+  const spawnX = isBot && Number.isFinite(message.x) ? message.x : teamSpawnX;
+  const spawnZ = isBot && Number.isFinite(message.z) ? message.z : teamSpawnZ;
   const name = typeof message.name === "string" ? message.name.replace(/[^\w -]/g, "").trim().slice(0, 18) : "";
   const id = randomUUID();
   return {
@@ -121,8 +128,10 @@ function makePlayer(socket, room, message) {
     isBot: !socket,
     name: name || `Pilot-${id.slice(0, 4)}`,
     team,
-    x: isBot && Number.isFinite(message.x) ? message.x : team === "blue" ? -8 : 8,
-    z: isBot && Number.isFinite(message.z) ? message.z : team === "blue" ? -18 : 18,
+    x: spawnX,
+    z: spawnZ,
+    spawnX,
+    spawnZ,
     y: 1.65,
     yaw: isBot && Number.isFinite(message.yaw) ? message.yaw : team === "blue" ? Math.PI : 0,
     pitch: 0,
@@ -274,7 +283,7 @@ function tryShoot(player, now, requestedTargetId) {
     }
   } else if (typeof requestedTargetId === "string") {
     const requestedTarget = room.players.get(requestedTargetId);
-    if (requestedTarget && requestedTarget.team !== player.team && !requestedTarget.dead) {
+    if (requestedTarget && requestedTarget.id !== player.id && !requestedTarget.dead) {
       const dx = requestedTarget.x - player.x;
       const dy = 1.1 - originY;
       const dz = requestedTarget.z - player.z;
@@ -302,7 +311,7 @@ function tryShoot(player, now, requestedTargetId) {
     target.respawnAt = now + 2800;
     target.input = { forward: false, backward: false, left: false, right: false, x: 0, y: 0 };
     player.kills += 1;
-    room.scores[player.team] += 1;
+    if (target.team !== player.team) room.scores[player.team] += 1;
   }
   if (player.socket) {
     send(player.socket, {
@@ -331,8 +340,8 @@ function respawn(player) {
   player.ammo = player.weapon === 0 ? 30 : 8;
   player.reserve = player.weapon === 0 ? 180 : 48;
   player.inventory = [{ ammo: 30, reserve: 180 }, { ammo: 8, reserve: 48 }];
-  player.x = player.team === "blue" ? -8 : 8;
-  player.z = player.team === "blue" ? -18 : 18;
+  player.x = player.spawnX;
+  player.z = player.spawnZ;
   player.y = 1.65;
   player.pitch = 0;
   player.yaw = player.team === "blue" ? Math.PI : 0;

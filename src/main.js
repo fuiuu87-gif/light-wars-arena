@@ -1,8 +1,11 @@
 import QRCode from "qrcode";
+import jsQR from "jsqr";
 import "./style.css";
 
 const $ = (id) => document.getElementById(id);
 const cameraFeed = $("camera-feed");
+const qrScanCanvas = document.createElement("canvas");
+const qrScanContext = qrScanCanvas.getContext("2d", { willReadFrequently: true });
 const notice = $("notice");
 const connectionLabel = $("connection");
 const room = new URLSearchParams(location.search).get("room") || "arena";
@@ -26,6 +29,7 @@ let installPrompt = null;
 let reconnectDelay = 1000;
 let messageTimer;
 let audioContext;
+let qrScanTimer;
 let cameraStream = null;
 let cameraReady = false;
 let cameraFacing = "environment";
@@ -189,7 +193,7 @@ function updateTargets(players) {
   let targetAngle = Infinity;
 
   for (const enemy of players) {
-    if (enemy.id === playerId || enemy.team === me.team || enemy.dead) continue;
+    if (enemy.id === playerId || enemy.dead) continue;
     const dx = enemy.x - me.x;
     const dz = enemy.z - me.z;
     const distance = Math.hypot(dx, dz);
@@ -214,7 +218,7 @@ function updateTargets(players) {
   if (!target) {
     currentTarget = null;
     $("target-status").hidden = false;
-    $("aim-status").textContent = "NO ENEMY IN VIEW";
+    $("aim-status").textContent = "NO PLAYER IN VIEW";
     $("aim-status").className = "aim-status";
     return;
   }
@@ -223,7 +227,7 @@ function updateTargets(players) {
   const locked = Math.abs(relativeYaw) <= lockAngle && Math.abs(relativePitch) <= lockAngle;
   currentTarget = { id: enemy.id, locked };
   $("target-status").hidden = true;
-  $("aim-status").textContent = locked ? "LOCKED · 1M AIM ASSIST · SHOOT" : "AIM NEAR THE ENEMY TO LOCK";
+  $("aim-status").textContent = locked ? "LOCKED · 1M AIM ASSIST · SHOOT" : "AIM NEAR THE PLAYER TO LOCK";
   $("aim-status").className = `aim-status ${locked ? "locked" : ""}`;
   let marker = targetMarkers.get(enemy.id);
   if (!marker) {
@@ -450,8 +454,17 @@ function setupInterface() {
   });
   $("copy-invite").addEventListener("click", copyInvite);
   $("share-invite").addEventListener("click", shareInvite);
+  $("scan-friend").addEventListener("click", startQrScan);
+  $("scan-close").addEventListener("click", closeQrScan);
+  $("scan-cancel").addEventListener("click", closeQrScan);
+  $("scan-panel").addEventListener("click", (event) => {
+    if (event.target === $("scan-panel")) closeQrScan();
+  });
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") closeInvite();
+    if (event.key === "Escape") {
+      closeInvite();
+      closeQrScan();
+    }
   });
   $("sensitivity").addEventListener("input", (event) => { sensitivity = Number(event.target.value); });
   $("install").addEventListener("click", async () => {
@@ -506,6 +519,83 @@ async function openInvite() {
 
 function closeInvite() {
   $("invite-panel").hidden = true;
+}
+
+async function startQrScan() {
+  closeInvite();
+  $("scan-panel").hidden = false;
+  $("qr-scan-status").textContent = "Starting camera…";
+  if (!cameraReady) {
+    $("qr-scan-status").textContent = "Enable the game camera before scanning a room QR code.";
+    return;
+  }
+
+  try {
+    if (cameraFacing !== "environment") await startCamera("environment");
+    if (!qrScanContext) throw new Error("This browser cannot create a QR scanner canvas.");
+    const video = $("qr-scan-video");
+    video.srcObject = cameraStream;
+    await video.play();
+    scanQrFrame();
+  } catch (error) {
+    console.error("Could not start the QR scanner.", error);
+    $("qr-scan-status").textContent = cameraErrorMessage(error);
+  }
+}
+
+function scanQrFrame() {
+  if ($("scan-panel").hidden) return;
+  const video = $("qr-scan-video");
+  try {
+    if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.videoWidth > 0) {
+      const side = Math.min(video.videoWidth, video.videoHeight, 720);
+      const sourceX = (video.videoWidth - side) / 2;
+      const sourceY = (video.videoHeight - side) / 2;
+      qrScanCanvas.width = side;
+      qrScanCanvas.height = side;
+      qrScanContext.drawImage(video, sourceX, sourceY, side, side, 0, 0, side, side);
+      const pixels = qrScanContext.getImageData(0, 0, side, side);
+      const result = jsQR(pixels.data, side, side, { inversionAttempts: "dontInvert" });
+      if (result) {
+        const roomCode = roomFromQr(result.data);
+        if (roomCode) {
+          $("qr-scan-status").textContent = "Room found. Joining…";
+          const destination = new URL(location.href);
+          destination.searchParams.set("room", roomCode);
+          closeQrScan();
+          location.assign(destination.href);
+          return;
+        }
+        $("qr-scan-status").textContent = "That QR code is not a LIGHT WARS room invitation.";
+      } else {
+        $("qr-scan-status").textContent = "Hold the room QR code inside the frame.";
+      }
+    }
+  } catch (error) {
+    console.error("Could not decode a QR code from the camera frame.", error);
+    $("qr-scan-status").textContent = "The scanner could not read the camera. Close it and try again.";
+    return;
+  }
+  qrScanTimer = setTimeout(scanQrFrame, 150);
+}
+
+function roomFromQr(value) {
+  try {
+    const invite = new URL(value, location.origin);
+    if (invite.origin !== location.origin) return null;
+    const roomCode = invite.searchParams.get("room");
+    return roomCode && /^[a-z0-9_-]{1,16}$/i.test(roomCode) ? roomCode.toLowerCase() : null;
+  } catch (error) {
+    console.warn("The QR scanner read an invalid invitation.", error);
+    return null;
+  }
+}
+
+function closeQrScan() {
+  clearTimeout(qrScanTimer);
+  $("qr-scan-video").pause();
+  $("qr-scan-video").srcObject = null;
+  $("scan-panel").hidden = true;
 }
 
 async function copyInvite() {

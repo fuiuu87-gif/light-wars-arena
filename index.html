@@ -34,7 +34,7 @@
         <label class="setting-row"><span>Camera view</span><select id="camera-facing-settings"><option value="environment">BACK CAMERA</option><option value="user">FRONT CAMERA</option></select></label>
         <div class="setting-row install-row"><span>Install on your device</span><button id="install" class="small-button">HOW TO INSTALL</button></div>
         <p id="install-help" class="help-copy" hidden>On iPhone or iPad: tap Share, then “Add to Home Screen”. On Android: open the browser menu and tap “Install app” or “Add to Home screen”. Multiplayer requires an internet connection.</p>
-        <div class="key-help"><b>Aim:</b> rotate your phone or drag the right side. Hold SHOOT when the enemy marker is centered.</div>
+        <div class="key-help"><b>Aim:</b> rotate your phone or drag the right side. Hold SHOOT when a player marker is centered.</div>
       </aside>
 
       <section id="invite-panel" class="invite-panel" role="dialog" aria-modal="true" aria-labelledby="invite-title" hidden>
@@ -46,16 +46,31 @@
           <div class="invite-room">ROOM <b id="invite-room-name">ARENA</b></div>
           <input id="invite-link" class="invite-link" type="text" readonly aria-label="Room invitation link" />
           <div class="invite-actions"><button id="copy-invite" class="invite-action">COPY LINK</button><button id="share-invite" class="invite-action primary">SHARE</button></div>
+          <button id="scan-friend" class="invite-action scan-friend">SCAN A FRIEND'S QR</button>
           <p id="invite-feedback" class="invite-feedback" role="status" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <section id="scan-panel" class="invite-panel" role="dialog" aria-modal="true" aria-labelledby="scan-title" hidden>
+        <div class="invite-card scan-card">
+          <div class="panel-heading"><span>JOIN A FRIEND</span><button id="scan-close" class="close-button" aria-label="Close QR scanner">×</button></div>
+          <h2 id="scan-title">SCAN ROOM QR</h2>
+          <p class="invite-copy">Point your back camera at your friend's LIGHT WARS room QR code.</p>
+          <div class="scan-preview">
+            <video id="qr-scan-video" autoplay playsinline muted aria-label="Camera view for scanning a room QR code"></video>
+            <span class="scan-frame" aria-hidden="true"></span>
+          </div>
+          <p id="qr-scan-status" class="invite-feedback" role="status" aria-live="polite">Starting camera…</p>
+          <button id="scan-cancel" class="invite-action">CANCEL</button>
         </div>
       </section>
 
       <div id="rotate-hint" class="rotate-hint" role="status"><span>↻</span><div><b>Landscape recommended</b><small>Rotate your device for the best view. You can still play in portrait.</small></div></div>
       <div id="notice" class="notice" role="status" aria-live="polite"></div>
       <div id="crosshair" class="crosshair" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-      <div id="aim-status" class="aim-status" role="status" aria-live="polite">LOOK FOR AN ENEMY</div>
-      <div id="target-markers" aria-label="Visible opponents">
-        <div id="target-status">LOOK AROUND FOR AN ENEMY</div>
+      <div id="aim-status" class="aim-status" role="status" aria-live="polite">LOOK FOR A PLAYER</div>
+      <div id="target-markers" aria-label="Visible players">
+        <div id="target-status">LOOK AROUND FOR A PLAYER</div>
       </div>
 
       <section class="bottom-hud" aria-label="Player status">
@@ -85,7 +100,7 @@
           <div class="camera-icon" aria-hidden="true">◉</div>
           <p class="camera-eyebrow">LIGHT WARS: ARENA</p>
           <h1 id="camera-title">CAMERA REQUIRED</h1>
-          <p class="camera-copy">Allow camera access to use your live view as the whole game scene. Rotate your phone until the single virtual enemy marker turns green and says LOCKED, then hold SHOOT. The game adds a 1-meter virtual aim-assist zone around game targets; it never scans or targets real people. If motion aiming is unavailable, drag the right side.</p>
+          <p class="camera-copy">Allow camera access to use your live view as the whole game scene. Rotate your phone until a player marker turns green and says LOCKED, then hold SHOOT. The game adds a 1-meter virtual aim-assist zone around game targets; it never scans or targets real people. If motion aiming is unavailable, drag the right side.</p>
           <label class="camera-select-label" for="camera-facing">CAMERA</label>
           <select id="camera-facing" class="camera-select">
             <option value="environment">BACK CAMERA</option>
