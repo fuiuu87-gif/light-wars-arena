@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#070b16" />
+    <meta name="description" content="LIGHT WARS: ARENA — a camera-view browser multiplayer shooter." />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <title>LIGHT WARS: ARENA</title>
+  </head>
+  <body>
+    <main id="game">
+      <video id="camera-feed" autoplay playsinline muted aria-label="Live camera game view"></video>
+      <div id="look-zone" aria-hidden="true"></div>
+
+      <header class="top-hud">
+        <div class="brand"><span class="brand-mark">✦</span><span>LIGHT WARS <b>ARENA</b></span></div>
+        <div class="match-info">
+          <div class="team-score"><span class="blue-dot"></span><b id="blue-score">0</b><span class="score-separator">—</span><b id="red-score">0</b><span class="red-dot"></span></div>
+          <div id="timer" class="timer">08:00</div>
+        </div>
+        <div class="top-actions">
+          <span id="connection" class="connection"><i></i> CONNECTING</span>
+          <button id="settings-toggle" class="icon-button" aria-label="Game settings">⚙</button>
+        </div>
+      </header>
+
+      <aside class="settings panel" id="settings-panel" hidden>
+        <div class="panel-heading"><span>GAME SETTINGS</span><button id="settings-close" class="close-button" aria-label="Close settings">×</button></div>
+        <label class="setting-row"><span>Touch sensitivity</span><input id="sensitivity" type="range" min="0.5" max="2.5" step="0.1" value="1.2" /></label>
+        <label class="setting-row"><span>Camera view</span><select id="camera-facing-settings"><option value="environment">BACK CAMERA</option><option value="user">FRONT CAMERA</option></select></label>
+        <div class="setting-row install-row"><span>Install on your device</span><button id="install" class="small-button">HOW TO INSTALL</button></div>
+        <p id="install-help" class="help-copy" hidden>On iPhone or iPad: tap Share, then “Add to Home Screen”. On Android: open the browser menu and tap “Install app” or “Add to Home screen”. Multiplayer requires an internet connection.</p>
+        <div class="key-help"><b>Desktop:</b> WASD move · mouse aim · click shoot · Space jump · R reload · Q switch weapon</div>
+      </aside>
+
+      <div id="rotate-hint" class="rotate-hint" role="status"><span>↻</span><div><b>Landscape recommended</b><small>Rotate your device for the best view. You can still play in portrait.</small></div></div>
+      <div id="notice" class="notice" role="status" aria-live="polite"></div>
+      <div id="crosshair" class="crosshair" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <div id="target-markers" aria-label="Visible opponents"></div>
+
+      <section class="bottom-hud" aria-label="Player status">
+        <div class="health-card hud-card">
+          <div class="health-top"><span><span id="team-name" class="team-label">BLUE TEAM</span><span class="health-caption"> · VITALS</span></span><b><span id="health-number">100</span><small> HP</small></b></div>
+          <div class="health-track"><span id="health-bar"></span></div>
+          <div class="player-stats"><span>ELIMINATIONS <b id="kills">0</b></span><span>ROOM <b id="room-name">ARENA</b></span></div>
+        </div>
+        <div class="weapon-card hud-card">
+          <div class="weapon-name" id="weapon-name">PULSE RIFLE</div>
+          <div class="ammo"><b id="ammo-current">30</b><span>/</span><span id="ammo-reserve">180</span></div>
+          <div class="weapon-switch" id="weapon-switch-label">1 · 2 TO SWITCH</div>
+        </div>
+      </section>
+
+      <div id="touch-controls" aria-label="Touch game controls">
+        <div id="joystick-zone" class="joystick-zone">
+          <div id="joystick" class="joystick"><div id="joystick-knob" class="joystick-knob"></div></div>
+          <span class="control-caption">MOVE</span>
+        </div>
+        <div class="touch-actions">
+          <button id="jump-button" class="touch-button jump-button" aria-label="Jump">JUMP</button>
+          <button id="reload-button" class="touch-button reload-button" aria-label="Reload">↻<small>RELOAD</small></button>
+          <button id="switch-button" class="touch-button switch-button" aria-label="Switch weapon">⇄<small>SWAP</small></button>
+          <button id="shoot-button" class="touch-button shoot-button" aria-label="Shoot">SHOOT</button>
+        </div>
+      </div>
+
+      <div id="offline-banner" class="offline-banner" hidden>Offline — multiplayer needs an internet connection.</div>
+      <section id="camera-gate" class="camera-gate" aria-labelledby="camera-title">
+        <div class="camera-dialog">
+          <div class="camera-icon" aria-hidden="true">◉</div>
+          <p class="camera-eyebrow">LIGHT WARS: ARENA</p>
+          <h1 id="camera-title">CAMERA REQUIRED</h1>
+          <p class="camera-copy">Allow camera access to use your live view as the whole game scene. Move your phone to aim; if motion aiming is unavailable, drag the right side. Camera frames stay on your device.</p>
+          <label class="camera-select-label" for="camera-facing">CAMERA</label>
+          <select id="camera-facing" class="camera-select">
+            <option value="environment">BACK CAMERA</option>
+            <option value="user">FRONT CAMERA</option>
+          </select>
+          <button id="enable-camera" class="camera-enable">ENABLE CAMERA &amp; JOIN</button>
+          <p id="camera-error" class="camera-error" role="alert"></p>
+          <small class="camera-footnote">Camera access requires HTTPS and your permission.</small>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
