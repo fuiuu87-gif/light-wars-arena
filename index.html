@@ -33,16 +33,18 @@
         <label class="setting-row"><span>Camera view</span><select id="camera-facing-settings"><option value="environment">BACK CAMERA</option><option value="user">FRONT CAMERA</option></select></label>
         <div class="setting-row install-row"><span>Install on your device</span><button id="install" class="small-button">HOW TO INSTALL</button></div>
         <p id="install-help" class="help-copy" hidden>On iPhone or iPad: tap Share, then “Add to Home Screen”. On Android: open the browser menu and tap “Install app” or “Add to Home screen”. Multiplayer requires an internet connection.</p>
-        <div class="key-help"><b>Desktop:</b> WASD move · mouse aim · click shoot · Space jump · R reload · Q switch weapon</div>
+        <div class="key-help"><b>Aim:</b> rotate your phone or drag the right side. Hold SHOOT when the enemy marker is centered.</div>
       </aside>
 
       <div id="rotate-hint" class="rotate-hint" role="status"><span>↻</span><div><b>Landscape recommended</b><small>Rotate your device for the best view. You can still play in portrait.</small></div></div>
       <div id="notice" class="notice" role="status" aria-live="polite"></div>
       <div id="crosshair" class="crosshair" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-      <div id="target-markers" aria-label="Visible opponents"></div>
+      <div id="target-markers" aria-label="Visible opponents">
+        <div id="target-status">LOOK AROUND FOR AN ENEMY</div>
+      </div>
 
       <section class="bottom-hud" aria-label="Player status">
-        <div class="health-card hud-card">
+        <div id="health-card" class="health-card hud-card">
           <div class="health-top"><span><span id="team-name" class="team-label">BLUE TEAM</span><span class="health-caption"> · VITALS</span></span><b><span id="health-number">100</span><small> HP</small></b></div>
           <div class="health-track"><span id="health-bar"></span></div>
           <div class="player-stats"><span>ELIMINATIONS <b id="kills">0</b></span><span>ROOM <b id="room-name">ARENA</b></span></div>
@@ -55,12 +57,7 @@
       </section>
 
       <div id="touch-controls" aria-label="Touch game controls">
-        <div id="joystick-zone" class="joystick-zone">
-          <div id="joystick" class="joystick"><div id="joystick-knob" class="joystick-knob"></div></div>
-          <span class="control-caption">MOVE</span>
-        </div>
         <div class="touch-actions">
-          <button id="jump-button" class="touch-button jump-button" aria-label="Jump">JUMP</button>
           <button id="reload-button" class="touch-button reload-button" aria-label="Reload">↻<small>RELOAD</small></button>
           <button id="switch-button" class="touch-button switch-button" aria-label="Switch weapon">⇄<small>SWAP</small></button>
           <button id="shoot-button" class="touch-button shoot-button" aria-label="Shoot">SHOOT</button>
@@ -73,7 +70,7 @@
           <div class="camera-icon" aria-hidden="true">◉</div>
           <p class="camera-eyebrow">LIGHT WARS: ARENA</p>
           <h1 id="camera-title">CAMERA REQUIRED</h1>
-          <p class="camera-copy">Allow camera access to use your live view as the whole game scene. Move your phone to aim; if motion aiming is unavailable, drag the right side. Camera frames stay on your device.</p>
+          <p class="camera-copy">Allow camera access to use your live view as the whole game scene. Rotate your phone to aim at the single enemy marker, then hold SHOOT. If motion aiming is unavailable, drag the right side.</p>
           <label class="camera-select-label" for="camera-facing">CAMERA</label>
           <select id="camera-facing" class="camera-select">
             <option value="environment">BACK CAMERA</option>

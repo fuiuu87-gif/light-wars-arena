@@ -39,6 +39,8 @@ button { color: inherit; }
 #camera-feed { position: absolute; z-index: 0; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; background: #080d1a; touch-action: none; }
 #look-zone { position: absolute; z-index: 2; inset: 72px 0 0 50%; touch-action: none; pointer-events: none; }
 #target-markers { position: absolute; z-index: 3; inset: 0; pointer-events: none; overflow: hidden; }
+#target-status { position: absolute; top: 44%; left: 50%; transform: translate(-50%, -50%); padding: 6px 9px; border-radius: 6px; background: rgba(5, 10, 20, .7); color: rgba(235,245,255,.82); font-size: 9px; font-weight: 800; letter-spacing: .12em; white-space: nowrap; }
+#target-status[hidden] { display: none; }
 .target-marker { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 5px; transform: translate(-50%, -50%); color: #fff; text-align: center; text-shadow: 0 2px 6px #000; }
 .target-sight { width: 24px; height: 24px; border: 1px solid rgba(255,255,255,.82); border-radius: 50%; box-shadow: 0 0 10px rgba(0,0,0,.7), inset 0 0 8px rgba(0,0,0,.4); }
 .target-sight::after { content: ""; display: block; width: 4px; height: 4px; margin: 9px auto; border-radius: 50%; background: #fff; }
@@ -96,6 +98,7 @@ button { color: inherit; }
 .bottom-hud { position: absolute; z-index: 4; left: 18px; right: 18px; bottom: calc(var(--safe-bottom) + 16px); display: flex; justify-content: space-between; align-items: end; pointer-events: none; }
 .hud-card { border: 1px solid var(--line); background: var(--panel); backdrop-filter: blur(12px); box-shadow: 0 8px 26px #0004; }
 .health-card { width: min(300px, 42vw); padding: 12px 14px 10px; border-radius: 12px; }
+.health-card.damage-flash { border-color: rgba(255,84,120,.85); box-shadow: 0 0 24px rgba(255,55,90,.52); }
 .health-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font: 700 12px "Barlow Condensed", sans-serif; letter-spacing: .08em; }
 .team-label { color: var(--blue); }
 .team-label.red { color: var(--red); }
@@ -145,15 +148,10 @@ button { color: inherit; }
 .camera-footnote { display: block; margin-top: 12px; color: #8392a9; font-size: 9px; }
 
 #touch-controls { display: none; }
-.joystick-zone { position: absolute; z-index: 4; left: 20px; bottom: calc(var(--safe-bottom) + 37px); width: 136px; height: 136px; display: grid; place-items: center; touch-action: none; }
-.joystick { width: 112px; height: 112px; display: grid; place-items: center; border: 1px solid rgba(193,220,255,.22); border-radius: 50%; background: rgba(9, 18, 34, .42); box-shadow: inset 0 0 30px rgba(110,170,235,.08); }
-.joystick-knob { width: 54px; height: 54px; border: 1px solid rgba(164,224,255,.5); border-radius: 50%; background: rgba(96, 165, 211, .38); box-shadow: 0 4px 14px #0005; }
-.control-caption { position: absolute; bottom: -17px; color: rgba(229,241,255,.58); font-size: 8px; font-weight: 800; letter-spacing: .16em; }
 .touch-actions { position: absolute; z-index: 4; right: 17px; bottom: calc(var(--safe-bottom) + 27px); width: 190px; height: 177px; pointer-events: none; }
 .touch-button { position: absolute; display: grid; place-items: center; border: 1px solid rgba(184,216,248,.26); border-radius: 50%; background: rgba(15,27,46,.78); box-shadow: 0 6px 16px #0004, inset 0 0 20px rgba(114,179,228,.07); color: #eaf5ff; font: 800 10px "Barlow Condensed", sans-serif; letter-spacing: .07em; pointer-events: auto; touch-action: none; user-select: none; }
 .touch-button:active { background: rgba(59,139,177,.86); transform: scale(.96); }
 .shoot-button { right: 0; bottom: 12px; width: 91px; height: 91px; border-color: rgba(255,113,139,.55); background: rgba(104,32,55,.7); color: #fff; font-size: 14px; box-shadow: 0 0 25px rgba(255,61,103,.17); }
-.jump-button { right: 101px; bottom: 68px; width: 55px; height: 55px; color: var(--cyan); }
 .reload-button { right: 102px; bottom: 7px; width: 48px; height: 48px; color: #d4e5f7; font-size: 20px; }
 .switch-button { right: 40px; bottom: 111px; width: 45px; height: 45px; color: #d4e5f7; font-size: 20px; }
 .touch-button small { font-size: 7px; line-height: 1; }
@@ -188,9 +186,6 @@ button { color: inherit; }
   .ammo { font-size: 19px; }
   .ammo span { font-size: 12px; }
   .weapon-switch { font-size: 7px; }
-  .joystick-zone { left: 8px; bottom: calc(var(--safe-bottom) + 30px); width: 115px; height: 115px; }
-  .joystick { width: 94px; height: 94px; }
-  .joystick-knob { width: 47px; height: 47px; }
   .touch-actions { right: 7px; bottom: calc(var(--safe-bottom) + 22px); transform: scale(.88); transform-origin: bottom right; }
   #look-zone { inset: 53px 0 0 45%; }
 }

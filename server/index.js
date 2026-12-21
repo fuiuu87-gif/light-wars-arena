@@ -261,7 +261,9 @@ function tryShoot(player, now) {
   }
 
   if (!target) return;
+  const previousHp = target.hp;
   target.hp = Math.max(0, target.hp - weapon.damage);
+  const damage = previousHp - target.hp;
   if (target.hp === 0) {
     target.dead = true;
     target.respawnAt = now + 2800;
@@ -269,7 +271,24 @@ function tryShoot(player, now) {
     player.kills += 1;
     room.scores[player.team] += 1;
   }
-  if (player.socket) send(player.socket, { type: "hit", hp: target.hp, eliminated: target.dead });
+  if (player.socket) {
+    send(player.socket, {
+      type: "hit",
+      damage,
+      hp: target.hp,
+      eliminated: target.dead,
+      targetName: target.name
+    });
+  }
+  if (target.socket) {
+    send(target.socket, {
+      type: "damaged",
+      damage,
+      hp: target.hp,
+      eliminated: target.dead,
+      attackerName: player.name
+    });
+  }
 }
 
 function respawn(player) {

@@ -26,15 +26,15 @@ The production server listens on port 3000 by default; set `PORT` to change it. 
 
 Open the same URL on multiple devices to join the `arena` room. Rooms can be selected with `?room=your-room`; an optional display name can be set with `?name=Pilot`.
 
-- **Touch:** move with the left virtual joystick; drag on the right half to aim; hold SHOOT; use JUMP, RELOAD, and SWAP. Controls use Pointer Events and can be used simultaneously.
-- **Desktop:** WASD or arrow keys move; click the game to capture the mouse; move the mouse to aim; hold the left mouse button to fire; Space jumps, R reloads, and Q switches weapons.
+- **Touch:** rotate the phone to aim at the single enemy marker, then hold SHOOT. If motion aiming is unavailable, drag the right half to aim. Use RELOAD and SWAP as needed; there is no movement joystick.
+- **Desktop:** click the camera view to capture the mouse; move the mouse to aim; hold the left mouse button to fire; R reloads and Q switches weapons.
 - The settings panel offers adjustable aim sensitivity and front/rear camera selection. Opponents appear as lightweight 2D HUD markers over the live camera view.
 
 The server assigns teams, validates shots and damage, tracks ammunition, deaths, respawns, eliminations, and team score. A training bot joins rooms with one human player, so solo players have an enemy to shoot; it is removed when another human joins. A player can join a room by sharing its URL.
 
 ## Install as an app
 
-The PWA manifest and service worker provide a cached app shell and offline loading page. On iPhone or iPad, use Safari's **Share → Add to Home Screen**. On Android, use the browser menu's **Install app** or **Add to Home screen** action. The service worker caches pages and assets after they have loaded; online matchmaking, movement updates, and multiplayer combat always require a network connection.
+The PWA manifest and service worker provide a cached app shell and offline loading page. On iPhone or iPad, use Safari's **Share → Add to Home Screen**. On Android, use the browser menu's **Install app** or **Add to Home screen** action. The service worker caches pages and assets after they have loaded; online matchmaking and multiplayer combat always require a network connection.
 
 ## Publish a public game link
 
@@ -48,4 +48,4 @@ The blueprint selects Render's free service. Free services can sleep when idle a
 
 ## Browser and device checks
 
-The interface supports responsive landscape tablet/phone layouts, portrait play with a rotation suggestion, safe-area insets, front/rear camera switching, device-motion aiming where permitted, and touch-drag fallback. Verify actual iOS Safari, Android Chrome/Samsung Internet, and two-device play with physical cameras on hosted HTTPS before release; physical devices are not available in this development environment.
+The interface supports responsive landscape tablet/phone layouts, portrait play with a rotation suggestion, safe-area insets, front/rear camera switching, device-motion aiming where permitted, and touch-drag fallback. The HUD shows one enemy marker; hit notifications display damage dealt and remaining HP, and damage received is shown over the player's health bar. Verify actual iOS Safari, Android Chrome/Samsung Internet, and two-device play with physical cameras on hosted HTTPS before release; physical devices are not available in this development environment.

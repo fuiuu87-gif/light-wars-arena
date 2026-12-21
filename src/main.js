@@ -7,16 +7,13 @@ const connectionLabel = $("connection");
 const room = new URLSearchParams(location.search).get("room") || "arena";
 const playerName = new URLSearchParams(location.search).get("name") || `Pilot-${Math.floor(100 + Math.random() * 900)}`;
 const mobileDevice = matchMedia("(any-pointer: coarse)").matches || /iPad|iPhone|Android/i.test(navigator.userAgent);
-const movement = { forward: false, backward: false, left: false, right: false };
 const look = { yaw: 0, pitch: 0 };
-const joystick = { x: 0, y: 0, pointerId: null, originX: 0, originY: 0 };
 const targetMarkers = new Map();
 const defaultWeaponLabels = ["PULSE RIFLE", "SCATTER BLASTER"];
 
 let socket;
 let playerId = null;
 let currentState = null;
-let lastFrame = performance.now();
 let lastInputSend = 0;
 let lastShot = 0;
 let shooting = false;
@@ -35,8 +32,7 @@ let motionPitchOffset = 0;
 let lastOrientationAt = 0;
 let pendingOrientation = null;
 let welcomeReceived = false;
-let localX = 0;
-let localZ = 0;
+let healthFlashTimer;
 
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
@@ -95,7 +91,20 @@ function connect() {
       showNotice(message.message || "The game server rejected that action.");
     } else if (message.type === "hit") {
       playHitSound();
-      showNotice(message.eliminated ? "ELIMINATION" : `HIT · ${message.hp} HP`);
+      showNotice(
+        message.eliminated
+          ? `ELIMINATION · -${message.damage} HP`
+          : `HIT ${message.targetName} · -${message.damage} HP · ${message.hp} HP LEFT`
+      );
+    } else if (message.type === "damaged") {
+      $("health-card").classList.add("damage-flash");
+      clearTimeout(healthFlashTimer);
+      healthFlashTimer = setTimeout(() => $("health-card").classList.remove("damage-flash"), 550);
+      showNotice(
+        message.eliminated
+          ? `ELIMINATED · -${message.damage} HP`
+          : `YOU TOOK -${message.damage} HP · ${message.hp} HP LEFT`
+      );
     }
   });
 
@@ -134,8 +143,6 @@ function updateHud(state) {
     $("ammo-current").textContent = me.ammo;
     $("ammo-reserve").textContent = me.reserve;
     if (!me.dead) {
-      localX = me.x;
-      localZ = me.z;
       if (!motionAim) {
         look.yaw = me.yaw;
         look.pitch = me.pitch;
@@ -164,8 +171,9 @@ function createTargetMarker() {
 function updateTargets(players) {
   const me = players.find((player) => player.id === playerId);
   if (!me) return;
-  const activeIds = new Set();
   const horizontalFov = Math.PI / 2;
+  let target = null;
+  let targetAngle = Infinity;
 
   for (const enemy of players) {
     if (enemy.id === playerId || enemy.team === me.team || enemy.dead) continue;
@@ -175,45 +183,38 @@ function updateTargets(players) {
     const bearing = Math.atan2(-dx, -dz);
     const relativeYaw = wrapAngle(bearing - look.yaw);
     if (distance > 42 || Math.abs(relativeYaw) > horizontalFov / 2) continue;
-
-    let marker = targetMarkers.get(enemy.id);
-    if (!marker) {
-      marker = createTargetMarker();
-      targetMarkers.set(enemy.id, marker);
+    const angle = Math.abs(relativeYaw);
+    if (angle < targetAngle) {
+      target = { enemy, distance, relativeYaw };
+      targetAngle = angle;
     }
-    activeIds.add(enemy.id);
-    marker.className = `target-marker ${enemy.team}`;
-    marker.style.left = `${50 + relativeYaw / horizontalFov * 100}%`;
-    marker.style.top = `${clamp(50 - (enemy.y - me.y) * 5, 25, 70)}%`;
-    marker.querySelector("b").textContent = enemy.name;
-    marker.querySelector("small").textContent = `${enemy.hp} HP · ${Math.round(distance)} m`;
   }
 
   for (const [id, marker] of targetMarkers) {
-    if (!activeIds.has(id)) {
+    if (!target || id !== target.enemy.id) {
       marker.remove();
       targetMarkers.delete(id);
     }
   }
-}
-
-function updateMovement(delta) {
-  const forward = Number(movement.forward) - Number(movement.backward) - joystick.y;
-  const right = Number(movement.right) - Number(movement.left) + joystick.x;
-  const magnitude = Math.hypot(forward, right);
-  if (magnitude > 0) {
-    const speed = 5.2 * delta / Math.min(1, magnitude);
-    const sin = Math.sin(look.yaw);
-    const cos = Math.cos(look.yaw);
-    localX += (right * cos - forward * sin) * speed;
-    localZ += (-right * sin - forward * cos) * speed;
+  $("target-status").hidden = Boolean(target);
+  if (!target) return;
+  const { enemy, distance, relativeYaw } = target;
+  let marker = targetMarkers.get(enemy.id);
+  if (!marker) {
+    marker = createTargetMarker();
+    targetMarkers.set(enemy.id, marker);
   }
+  marker.className = `target-marker ${enemy.team}`;
+  marker.style.left = `${50 + relativeYaw / horizontalFov * 100}%`;
+  marker.style.top = `${clamp(50 - (enemy.y - me.y) * 5, 25, 70)}%`;
+  marker.querySelector("b").textContent = enemy.name;
+  marker.querySelector("small").textContent = `${enemy.hp} HP · ${Math.round(distance)} m`;
 }
 
 function sendInput(now) {
   if (now - lastInputSend < 45) return;
   lastInputSend = now;
-  send({ type: "input", movement, x: joystick.x, y: joystick.y, yaw: look.yaw, pitch: look.pitch });
+  send({ type: "input", yaw: look.yaw, pitch: look.pitch });
 }
 
 function fire() {
@@ -222,10 +223,6 @@ function fire() {
   if (!shooting || now - lastShot < interval) return;
   lastShot = now;
   send({ type: "shoot" });
-}
-
-function jump() {
-  send({ type: "jump" });
 }
 
 function reload() {
@@ -239,9 +236,6 @@ function switchWeapon() {
 function animate(now) {
   requestAnimationFrame(animate);
   if (document.hidden) return;
-  const delta = Math.min((now - lastFrame) / 1000, 0.05);
-  lastFrame = now;
-  updateMovement(delta);
   sendInput(now);
   fire();
 }
@@ -348,25 +342,12 @@ async function enableMotionAim() {
 }
 
 function setupKeyboardAndMouse() {
-  const keyMap = {
-    KeyW: "forward", ArrowUp: "forward", KeyS: "backward", ArrowDown: "backward",
-    KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right"
-  };
   window.addEventListener("keydown", (event) => {
-    if (keyMap[event.code]) {
-      movement[keyMap[event.code]] = true;
-      event.preventDefault();
-    } else if (event.code === "Space" && !event.repeat) {
-      jump();
-      event.preventDefault();
-    } else if (event.code === "KeyR") {
+    if (event.code === "KeyR") {
       reload();
     } else if (event.code === "KeyQ" || event.code === "Digit1" || event.code === "Digit2") {
       switchWeapon();
     }
-  });
-  window.addEventListener("keyup", (event) => {
-    if (keyMap[event.code]) movement[keyMap[event.code]] = false;
   });
   cameraFeed.addEventListener("click", () => {
     if (!mobileDevice && document.pointerLockElement !== cameraFeed) cameraFeed.requestPointerLock?.();
@@ -387,54 +368,10 @@ function setupKeyboardAndMouse() {
   });
   window.addEventListener("blur", () => {
     shooting = false;
-    Object.keys(movement).forEach((key) => { movement[key] = false; });
   });
 }
 
 function setupTouchControls() {
-  const zone = $("joystick-zone");
-  const stick = $("joystick");
-  const knob = $("joystick-knob");
-  const maxRadius = 45;
-
-  zone.addEventListener("pointerdown", (event) => {
-    if (joystick.pointerId !== null) return;
-    joystick.pointerId = event.pointerId;
-    const rect = stick.getBoundingClientRect();
-    joystick.originX = rect.left + rect.width / 2;
-    joystick.originY = rect.top + rect.height / 2;
-    zone.setPointerCapture(event.pointerId);
-    updateStick(event);
-    event.preventDefault();
-  });
-  zone.addEventListener("pointermove", (event) => {
-    if (event.pointerId === joystick.pointerId) {
-      updateStick(event);
-      event.preventDefault();
-    }
-  });
-  const releaseStick = (event) => {
-    if (event.pointerId !== joystick.pointerId) return;
-    joystick.pointerId = null;
-    joystick.x = 0;
-    joystick.y = 0;
-    knob.style.transform = "translate(0, 0)";
-  };
-  zone.addEventListener("pointerup", releaseStick);
-  zone.addEventListener("pointercancel", releaseStick);
-
-  function updateStick(event) {
-    const dx = event.clientX - joystick.originX;
-    const dy = event.clientY - joystick.originY;
-    const length = Math.hypot(dx, dy);
-    const scale = length > maxRadius ? maxRadius / length : 1;
-    const x = dx * scale;
-    const y = dy * scale;
-    knob.style.transform = `translate(${x}px, ${y}px)`;
-    joystick.x = x / maxRadius;
-    joystick.y = -y / maxRadius;
-  }
-
   let lookPointer = null;
   let previousX = 0;
   let previousY = 0;
@@ -470,7 +407,6 @@ function setupTouchControls() {
   });
   $("shoot-button").addEventListener("pointerup", () => { shooting = false; });
   $("shoot-button").addEventListener("pointercancel", () => { shooting = false; });
-  $("jump-button").addEventListener("pointerdown", (event) => { event.preventDefault(); jump(); });
   $("reload-button").addEventListener("pointerdown", (event) => { event.preventDefault(); reload(); });
   $("switch-button").addEventListener("pointerdown", (event) => { event.preventDefault(); switchWeapon(); });
 }
