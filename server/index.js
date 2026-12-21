@@ -19,21 +19,28 @@ const mimeTypes = {
   ".ico": "image/x-icon",
   ".js": "text/javascript; charset=utf-8",
   ".json": "application/json; charset=utf-8",
+  ".png": "image/png",
   ".svg": "image/svg+xml",
   ".webmanifest": "application/manifest+json"
 };
 
 function serveFile(request, response) {
-  const pathname = new URL(request.url, "http://localhost").pathname;
-  const requested = resolve(root, `.${decodeURIComponent(pathname)}`);
+  let pathname;
+  try {
+    pathname = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
+  } catch {
+    response.writeHead(400, { "content-type": "text/plain; charset=utf-8" });
+    response.end("Invalid request path.");
+    return;
+  }
+  const requested = resolve(root, `.${pathname}`);
   const safePath = requested === root || requested.startsWith(`${root}${sep}`);
-  const file = safePath && existsSync(requested) && statSync(requested).isFile()
-    ? requested
-    : resolve(root, "index.html");
+  const exists = safePath && existsSync(requested) && statSync(requested).isFile();
+  const file = exists ? requested : extname(pathname) ? null : resolve(root, "index.html");
 
-  if (!existsSync(file)) {
-    response.writeHead(503, { "content-type": "text/plain; charset=utf-8" });
-    response.end("Game build not found. Run npm run build first.");
+  if (!file || !existsSync(file)) {
+    response.writeHead(file ? 503 : 404, { "content-type": "text/plain; charset=utf-8" });
+    response.end(file ? "Game build not found. Run npm run build first." : "Not found.");
     return;
   }
 
@@ -101,7 +108,10 @@ function makePlayer(socket, room, message) {
   for (const player of room.players.values()) {
     if (!player.isBot) counts[player.team] += 1;
   }
-  const team = message.team || (counts.blue <= counts.red ? "blue" : "red");
+  const team = socket
+    ? counts.blue <= counts.red ? "blue" : "red"
+    : message.team === "red" ? "red" : "blue";
+  const isBot = !socket;
   const name = typeof message.name === "string" ? message.name.replace(/[^\w -]/g, "").trim().slice(0, 18) : "";
   const id = randomUUID();
   return {
@@ -111,10 +121,10 @@ function makePlayer(socket, room, message) {
     isBot: !socket,
     name: name || `Pilot-${id.slice(0, 4)}`,
     team,
-    x: message.x ?? (team === "blue" ? -8 : 8),
-    z: message.z ?? (team === "blue" ? -18 : 18),
+    x: isBot && Number.isFinite(message.x) ? message.x : team === "blue" ? -8 : 8,
+    z: isBot && Number.isFinite(message.z) ? message.z : team === "blue" ? -18 : 18,
     y: 1.65,
-    yaw: message.yaw ?? (team === "blue" ? Math.PI : 0),
+    yaw: isBot && Number.isFinite(message.yaw) ? message.yaw : team === "blue" ? Math.PI : 0,
     pitch: 0,
     hp: 100,
     kills: 0,
@@ -223,9 +233,6 @@ function tryShoot(player, now, requestedTargetId) {
     beginReload(player);
     return;
   }
-  player.ammo -= 1;
-  player.inventory[player.weapon] = { ammo: player.ammo, reserve: player.reserve };
-
   const room = player.room;
   const tracer = {
     type: "shot",
@@ -285,6 +292,8 @@ function tryShoot(player, now, requestedTargetId) {
   }
 
   if (!target) return;
+  player.ammo -= 1;
+  player.inventory[player.weapon] = { ammo: player.ammo, reserve: player.reserve };
   const previousHp = target.hp;
   target.hp = Math.max(0, target.hp - weapon.damage);
   const damage = previousHp - target.hp;
@@ -445,8 +454,8 @@ webSockets.on("connection", (socket) => {
     const humans = [...room.players.values()].filter((current) => !current.isBot);
     if (humans.length === 0) rooms.delete(room.id);
     else {
-    if (humans.length === 1) addTrainingBot(room, humans[0]);
-    broadcast(room);
+      if (humans.length === 1) addTrainingBot(room, humans[0]);
+      broadcast(room);
     }
   });
 });

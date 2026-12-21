@@ -174,7 +174,15 @@ function createTargetMarker() {
 
 function updateTargets(players) {
   const me = players.find((player) => player.id === playerId);
-  if (!me) return;
+  if (!me || me.dead) {
+    for (const marker of targetMarkers.values()) marker.remove();
+    targetMarkers.clear();
+    currentTarget = null;
+    $("target-status").hidden = Boolean(me?.dead);
+    $("aim-status").textContent = me?.dead ? "RESPAWNING" : "WAITING FOR PLAYER";
+    $("aim-status").className = "aim-status";
+    return;
+  }
   const horizontalFov = Math.PI / 2;
   const verticalFov = 70 * Math.PI / 180;
   let target = null;
