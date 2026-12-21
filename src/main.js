@@ -1,3 +1,4 @@
+import QRCode from "qrcode";
 import "./style.css";
 
 const $ = (id) => document.getElementById(id);
@@ -432,6 +433,16 @@ function setupTouchControls() {
 function setupInterface() {
   $("settings-toggle").addEventListener("click", () => { $("settings-panel").hidden = false; });
   $("settings-close").addEventListener("click", () => { $("settings-panel").hidden = true; });
+  $("invite-toggle").addEventListener("click", openInvite);
+  $("invite-close").addEventListener("click", closeInvite);
+  $("invite-panel").addEventListener("click", (event) => {
+    if (event.target === $("invite-panel")) closeInvite();
+  });
+  $("copy-invite").addEventListener("click", copyInvite);
+  $("share-invite").addEventListener("click", shareInvite);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeInvite();
+  });
   $("sensitivity").addEventListener("input", (event) => { sensitivity = Number(event.target.value); });
   $("install").addEventListener("click", async () => {
     if (installPrompt) {
@@ -460,6 +471,70 @@ function setupInterface() {
       showNotice(cameraErrorMessage(error));
     }
   });
+}
+
+async function openInvite() {
+  const inviteUrl = new URL(location.pathname, location.origin);
+  inviteUrl.searchParams.set("room", room);
+  const input = $("invite-link");
+  input.value = inviteUrl.href;
+  $("invite-room-name").textContent = room.slice(0, 12).toUpperCase();
+  $("invite-feedback").textContent = "";
+  $("invite-panel").hidden = false;
+  try {
+    await QRCode.toCanvas($("invite-qr"), inviteUrl.href, {
+      errorCorrectionLevel: "M",
+      margin: 2,
+      width: 256,
+      color: { dark: "#07101d", light: "#ffffff" }
+    });
+  } catch (error) {
+    console.error("Could not generate the room invitation QR code.", error);
+    $("invite-feedback").textContent = "Could not create the QR code. Copy or share the link instead.";
+  }
+}
+
+function closeInvite() {
+  $("invite-panel").hidden = true;
+}
+
+async function copyInvite() {
+  const input = $("invite-link");
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(input.value);
+    } else {
+      input.focus();
+      input.select();
+      if (!document.execCommand("copy")) throw new Error("Copy command was rejected.");
+    }
+    $("invite-feedback").textContent = "Link copied. Send it to your friend.";
+  } catch (error) {
+    console.error("Could not copy the invite link.", error);
+    input.focus();
+    input.select();
+    $("invite-feedback").textContent = "Copy failed. Select the link above and copy it.";
+  }
+}
+
+async function shareInvite() {
+  if (!navigator.share) {
+    await copyInvite();
+    return;
+  }
+  try {
+    await navigator.share({
+      title: "Join my LIGHT WARS: ARENA game",
+      text: `Scan the QR code or open this link to join room ${room}.`,
+      url: $("invite-link").value
+    });
+    $("invite-feedback").textContent = "Game invitation shared.";
+  } catch (error) {
+    if (error.name !== "AbortError") {
+      console.error("Could not share the invite link.", error);
+      $("invite-feedback").textContent = "Sharing failed. Copy the room link instead.";
+    }
+  }
 }
 
 function cameraErrorMessage(error) {

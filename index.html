@@ -23,6 +23,7 @@
         </div>
         <div class="top-actions">
           <span id="connection" class="connection"><i></i> CONNECTING</span>
+          <button id="invite-toggle" class="icon-button invite-button" aria-label="Show QR code to invite a friend" title="Invite a friend with QR code">▦</button>
           <button id="settings-toggle" class="icon-button" aria-label="Game settings">⚙</button>
         </div>
       </header>
@@ -35,6 +36,19 @@
         <p id="install-help" class="help-copy" hidden>On iPhone or iPad: tap Share, then “Add to Home Screen”. On Android: open the browser menu and tap “Install app” or “Add to Home screen”. Multiplayer requires an internet connection.</p>
         <div class="key-help"><b>Aim:</b> rotate your phone or drag the right side. Hold SHOOT when the enemy marker is centered.</div>
       </aside>
+
+      <section id="invite-panel" class="invite-panel" role="dialog" aria-modal="true" aria-labelledby="invite-title" hidden>
+        <div class="invite-card">
+          <div class="panel-heading"><span>PLAY WITH A FRIEND</span><button id="invite-close" class="close-button" aria-label="Close invite">×</button></div>
+          <h2 id="invite-title">SCAN TO JOIN</h2>
+          <p class="invite-copy">Have your friend scan this code to open the same game room.</p>
+          <canvas id="invite-qr" width="256" height="256" aria-label="QR code for the current game room"></canvas>
+          <div class="invite-room">ROOM <b id="invite-room-name">ARENA</b></div>
+          <input id="invite-link" class="invite-link" type="text" readonly aria-label="Room invitation link" />
+          <div class="invite-actions"><button id="copy-invite" class="invite-action">COPY LINK</button><button id="share-invite" class="invite-action primary">SHARE</button></div>
+          <p id="invite-feedback" class="invite-feedback" role="status" aria-live="polite"></p>
+        </div>
+      </section>
 
       <div id="rotate-hint" class="rotate-hint" role="status"><span>↻</span><div><b>Landscape recommended</b><small>Rotate your device for the best view. You can still play in portrait.</small></div></div>
       <div id="notice" class="notice" role="status" aria-live="polite"></div>

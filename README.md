@@ -29,6 +29,7 @@ Open the same URL on multiple devices to join the `arena` room. Rooms can be sel
 - **Touch:** rotate the phone to aim at the single enemy marker. The green **TARGET LOCKED · SHOOT TO DAMAGE** label confirms a shot will hit; then hold SHOOT. If motion aiming is unavailable, drag the right half to aim. Use RELOAD and SWAP as needed; there is no movement joystick.
 - **Desktop:** click the camera view to capture the mouse; move the mouse to aim; hold the left mouse button to fire; R reloads and Q switches weapons.
 - The settings panel offers adjustable aim sensitivity and front/rear camera selection. Opponents appear as lightweight 2D HUD markers over the live camera view.
+- **Invite friends:** tap the QR-code button in the top-right corner to show a scannable link for the current room. Friends can scan it or use **Copy Link** / **Share** to join that same room.
 
 The server assigns teams, validates shots and damage, tracks ammunition, deaths, respawns, eliminations, and team score. A training bot joins rooms with one human player, so solo players have an enemy to shoot; it is removed when another human joins. A player can join a room by sharing its URL.
 
