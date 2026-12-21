@@ -160,8 +160,11 @@ function join(socket, message) {
   socket.player = player;
   socket.room = room;
   room.players.set(player.id, player);
-  if ([...room.players.values()].filter((current) => !current.isBot).length === 1) {
+  const humanPlayers = [...room.players.values()].filter((current) => !current.isBot);
+  if (humanPlayers.length === 1) {
     addTrainingBot(room, player);
+  } else if (humanPlayers.length === 2) {
+    removeTrainingBots(room);
   }
   send(socket, { type: "welcome", id: player.id, state: getRoomState(room) });
   broadcast(room);
@@ -205,7 +208,7 @@ function switchWeapon(player) {
   player.reserve = player.inventory[player.weapon].reserve;
 }
 
-function tryShoot(player, now) {
+function tryShoot(player, now, requestedTargetId) {
   if (player.dead || player.reloadAt > now) return;
   const weapon = player.isBot
     ? { interval: 900, damage: 5 }
@@ -243,20 +246,39 @@ function tryShoot(player, now) {
   let target = null;
   let nearest = Infinity;
 
-  for (const other of room.players.values()) {
-    if (other.id === player.id || other.team === player.team || other.dead) continue;
-    const dx = other.x - player.x;
-    const dy = 1.1 - originY;
-    const dz = other.z - player.z;
-    const along = dx * dirX + dy * dirY + dz * dirZ;
-    if (along <= 0 || along > 42 || along >= nearest) continue;
-    const missX = dx - dirX * along;
-    const missY = dy - dirY * along;
-    const missZ = dz - dirZ * along;
-    const hitRadius = Math.min(2.25, Math.max(0.75, along * Math.tan(6 * Math.PI / 180)));
-    if (missX * missX + missY * missY + missZ * missZ < hitRadius * hitRadius) {
-      target = other;
-      nearest = along;
+  if (player.isBot) {
+    for (const other of room.players.values()) {
+      if (other.id === player.id || other.team === player.team || other.dead) continue;
+      const dx = other.x - player.x;
+      const dy = 1.1 - originY;
+      const dz = other.z - player.z;
+      const along = dx * dirX + dy * dirY + dz * dirZ;
+      if (along <= 0 || along > 42 || along >= nearest) continue;
+      const missX = dx - dirX * along;
+      const missY = dy - dirY * along;
+      const missZ = dz - dirZ * along;
+      const hitRadius = Math.min(2.25, Math.max(0.75, along * Math.tan(6 * Math.PI / 180)));
+      if (missX * missX + missY * missY + missZ * missZ < hitRadius * hitRadius) {
+        target = other;
+        nearest = along;
+      }
+    }
+  } else if (typeof requestedTargetId === "string") {
+    const requestedTarget = room.players.get(requestedTargetId);
+    if (requestedTarget && requestedTarget.team !== player.team && !requestedTarget.dead) {
+      const dx = requestedTarget.x - player.x;
+      const dy = 1.1 - originY;
+      const dz = requestedTarget.z - player.z;
+      const distance = Math.hypot(dx, dz);
+      const bearing = Math.atan2(-dx, -dz);
+      const targetPitch = Math.atan2(dy, distance);
+      const yawError = Math.atan2(Math.sin(bearing - player.yaw), Math.cos(bearing - player.yaw));
+      const pitchError = targetPitch - player.pitch;
+      const lockCone = 12 * Math.PI / 180;
+      if (distance <= 42 && Math.abs(yawError) <= lockCone && Math.abs(pitchError) <= lockCone) {
+        target = requestedTarget;
+        nearest = distance;
+      }
     }
   }
 
@@ -404,7 +426,7 @@ webSockets.on("connection", (socket) => {
       return;
     }
     if (message.type === "input") updateInput(player, message);
-    else if (message.type === "shoot") tryShoot(player, Date.now());
+    else if (message.type === "shoot") tryShoot(player, Date.now(), message.targetId);
     else if (message.type === "reload") beginReload(player);
     else if (message.type === "switch") switchWeapon(player);
     else if (message.type === "jump" && !player.dead && player.onGround) {

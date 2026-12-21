@@ -10,10 +10,12 @@ const mobileDevice = matchMedia("(any-pointer: coarse)").matches || /iPad|iPhone
 const look = { yaw: 0, pitch: 0 };
 const targetMarkers = new Map();
 const defaultWeaponLabels = ["PULSE RIFLE", "SCATTER BLASTER"];
+const lockCone = 12 * Math.PI / 180;
 
 let socket;
 let playerId = null;
 let currentState = null;
+let currentTarget = null;
 let lastInputSend = 0;
 let lastShot = 0;
 let shooting = false;
@@ -172,6 +174,7 @@ function updateTargets(players) {
   const me = players.find((player) => player.id === playerId);
   if (!me) return;
   const horizontalFov = Math.PI / 2;
+  const verticalFov = 70 * Math.PI / 180;
   let target = null;
   let targetAngle = Infinity;
 
@@ -182,10 +185,12 @@ function updateTargets(players) {
     const distance = Math.hypot(dx, dz);
     const bearing = Math.atan2(-dx, -dz);
     const relativeYaw = wrapAngle(bearing - look.yaw);
+    const targetPitch = Math.atan2(1.1 - me.y, distance);
+    const relativePitch = targetPitch - look.pitch;
     if (distance > 42 || Math.abs(relativeYaw) > horizontalFov / 2) continue;
-    const angle = Math.abs(relativeYaw);
+    const angle = Math.hypot(relativeYaw, relativePitch);
     if (angle < targetAngle) {
-      target = { enemy, distance, relativeYaw };
+      target = { enemy, distance, relativeYaw, relativePitch };
       targetAngle = angle;
     }
   }
@@ -196,19 +201,31 @@ function updateTargets(players) {
       targetMarkers.delete(id);
     }
   }
-  $("target-status").hidden = Boolean(target);
-  if (!target) return;
-  const { enemy, distance, relativeYaw } = target;
+  if (!target) {
+    currentTarget = null;
+    $("target-status").hidden = false;
+    $("aim-status").textContent = "NO ENEMY IN VIEW";
+    $("aim-status").className = "aim-status";
+    return;
+  }
+  const { enemy, distance, relativeYaw, relativePitch } = target;
+  const locked = Math.abs(relativeYaw) <= lockCone && Math.abs(relativePitch) <= lockCone;
+  currentTarget = { id: enemy.id, locked };
+  $("target-status").hidden = true;
+  $("aim-status").textContent = locked ? "TARGET LOCKED · SHOOT TO DAMAGE" : "CENTER THE ENEMY TO LOCK";
+  $("aim-status").className = `aim-status ${locked ? "locked" : ""}`;
   let marker = targetMarkers.get(enemy.id);
   if (!marker) {
     marker = createTargetMarker();
     targetMarkers.set(enemy.id, marker);
   }
-  marker.className = `target-marker ${enemy.team}`;
+  marker.className = `target-marker ${enemy.team} ${locked ? "locked" : ""}`;
   marker.style.left = `${50 + relativeYaw / horizontalFov * 100}%`;
-  marker.style.top = `${clamp(50 - (enemy.y - me.y) * 5, 25, 70)}%`;
+  marker.style.top = `${clamp(50 - relativePitch / verticalFov * 100, 25, 70)}%`;
   marker.querySelector("b").textContent = enemy.name;
-  marker.querySelector("small").textContent = `${enemy.hp} HP · ${Math.round(distance)} m`;
+  marker.querySelector("small").textContent = locked
+    ? `LOCKED · ${enemy.hp} HP · ${Math.round(distance)} m`
+    : `${enemy.hp} HP · ${Math.round(distance)} m · AIM TO LOCK`;
 }
 
 function sendInput(now) {
@@ -221,8 +238,9 @@ function fire() {
   const now = performance.now();
   const interval = currentState?.players.find((player) => player.id === playerId)?.weapon === 1 ? 580 : 115;
   if (!shooting || now - lastShot < interval) return;
+  if (!currentTarget?.locked) return;
   lastShot = now;
-  send({ type: "shoot" });
+  send({ type: "shoot", targetId: currentTarget.id });
 }
 
 function reload() {
