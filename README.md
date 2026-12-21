@@ -30,7 +30,7 @@ Open the same URL on multiple devices to join the `arena` room. Rooms can be sel
 - **Desktop:** WASD or arrow keys move; click the game to capture the mouse; move the mouse to aim; hold the left mouse button to fire; Space jumps, R reloads, and Q switches weapons.
 - The settings panel offers adjustable aim sensitivity and front/rear camera selection. Opponents appear as lightweight 2D HUD markers over the live camera view.
 
-The server assigns teams, validates shots and damage, tracks ammunition, deaths, respawns, eliminations, and team score. A player can join a room by sharing its URL.
+The server assigns teams, validates shots and damage, tracks ammunition, deaths, respawns, eliminations, and team score. A training bot joins rooms with one human player, so solo players have an enemy to shoot; it is removed when another human joins. A player can join a room by sharing its URL.
 
 ## Install as an app
 

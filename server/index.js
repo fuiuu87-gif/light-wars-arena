@@ -68,7 +68,7 @@ function getRoomState(room) {
   return {
     scores: room.scores,
     time: Math.max(0, MATCH_SECONDS - (elapsed % MATCH_SECONDS)),
-    players: [...room.players.values()].map(({ socket, input, lastShot, reloadAt, respawnAt, verticalVelocity, inventory, onGround, ...player }) => ({
+    players: [...room.players.values()].map(({ socket, room: playerRoom, input, lastShot, reloadAt, respawnAt, verticalVelocity, inventory, onGround, ...player }) => ({
       ...player,
       reloading: reloadAt > Date.now()
     }))
@@ -82,7 +82,7 @@ function send(socket, message) {
 function broadcast(room) {
   const payload = JSON.stringify({ type: "state", state: getRoomState(room) });
   for (const player of room.players.values()) {
-    if (player.socket.readyState === WebSocket.OPEN) player.socket.send(payload);
+    if (player.socket?.readyState === WebSocket.OPEN) player.socket.send(payload);
   }
 }
 
@@ -96,19 +96,23 @@ function cleanRoomName(value) {
 
 function makePlayer(socket, room, message) {
   const counts = { blue: 0, red: 0 };
-  for (const player of room.players.values()) counts[player.team] += 1;
-  const team = counts.blue <= counts.red ? "blue" : "red";
+  for (const player of room.players.values()) {
+    if (!player.isBot) counts[player.team] += 1;
+  }
+  const team = message.team || (counts.blue <= counts.red ? "blue" : "red");
   const name = typeof message.name === "string" ? message.name.replace(/[^\w -]/g, "").trim().slice(0, 18) : "";
   const id = randomUUID();
   return {
     id,
     socket,
+    room,
+    isBot: !socket,
     name: name || `Pilot-${id.slice(0, 4)}`,
     team,
-    x: team === "blue" ? -8 : 8,
-    z: team === "blue" ? -18 : 18,
+    x: message.x ?? (team === "blue" ? -8 : 8),
+    z: message.z ?? (team === "blue" ? -18 : 18),
     y: 1.65,
-    yaw: team === "blue" ? 0 : Math.PI,
+    yaw: message.yaw ?? (team === "blue" ? Math.PI : 0),
     pitch: 0,
     hp: 100,
     kills: 0,
@@ -125,10 +129,29 @@ function makePlayer(socket, room, message) {
   };
 }
 
+function addTrainingBot(room, player) {
+  const bot = makePlayer(null, room, {
+    name: "ARENA BOT",
+    team: player.team === "blue" ? "red" : "blue",
+    x: player.x,
+    z: player.z + (player.team === "blue" ? 14 : -14),
+    yaw: player.team === "blue" ? 0 : Math.PI
+  });
+  bot.isBot = true;
+  room.players.set(bot.id, bot);
+}
+
+function removeTrainingBots(room) {
+  for (const [id, player] of room.players) {
+    if (player.isBot) room.players.delete(id);
+  }
+}
+
 function join(socket, message) {
   const roomId = cleanRoomName(message.room);
   const room = rooms.get(roomId) || createRoom(roomId);
-  if (room.players.size >= 24) {
+  removeTrainingBots(room);
+  if ([...room.players.values()].filter((player) => !player.isBot).length >= 24) {
     fail(socket, "This room is full. Try another room name.");
     socket.close(1008, "Room full");
     return;
@@ -137,6 +160,9 @@ function join(socket, message) {
   socket.player = player;
   socket.room = room;
   room.players.set(player.id, player);
+  if ([...room.players.values()].filter((current) => !current.isBot).length === 1) {
+    addTrainingBot(room, player);
+  }
   send(socket, { type: "welcome", id: player.id, state: getRoomState(room) });
   broadcast(room);
 }
@@ -181,9 +207,11 @@ function switchWeapon(player) {
 
 function tryShoot(player, now) {
   if (player.dead || player.reloadAt > now) return;
-  const weapon = player.weapon === 0
-    ? { interval: 115, damage: 14 }
-    : { interval: 580, damage: 35 };
+  const weapon = player.isBot
+    ? { interval: 900, damage: 5 }
+    : player.weapon === 0
+      ? { interval: 115, damage: 14 }
+      : { interval: 580, damage: 35 };
   if (now - player.lastShot < weapon.interval) return;
   player.lastShot = now;
   if (player.ammo <= 0) {
@@ -193,7 +221,7 @@ function tryShoot(player, now) {
   player.ammo -= 1;
   player.inventory[player.weapon] = { ammo: player.ammo, reserve: player.reserve };
 
-  const room = player.socket.room;
+  const room = player.room;
   const tracer = {
     type: "shot",
     id: player.id,
@@ -204,7 +232,9 @@ function tryShoot(player, now) {
     pitch: player.pitch,
     team: player.team
   };
-  for (const other of room.players.values()) send(other.socket, tracer);
+  for (const other of room.players.values()) {
+    if (other.socket) send(other.socket, tracer);
+  }
 
   const dirX = -Math.sin(player.yaw) * Math.cos(player.pitch);
   const dirY = Math.sin(player.pitch);
@@ -213,7 +243,7 @@ function tryShoot(player, now) {
   let target = null;
   let nearest = Infinity;
 
-  for (const other of player.socket.room.players.values()) {
+  for (const other of room.players.values()) {
     if (other.id === player.id || other.team === player.team || other.dead) continue;
     const dx = other.x - player.x;
     const dy = 1.1 - originY;
@@ -223,7 +253,8 @@ function tryShoot(player, now) {
     const missX = dx - dirX * along;
     const missY = dy - dirY * along;
     const missZ = dz - dirZ * along;
-    if (missX * missX + missY * missY + missZ * missZ < 0.75 * 0.75) {
+    const hitRadius = Math.min(2.25, Math.max(0.75, along * Math.tan(6 * Math.PI / 180)));
+    if (missX * missX + missY * missY + missZ * missZ < hitRadius * hitRadius) {
       target = other;
       nearest = along;
     }
@@ -236,13 +267,13 @@ function tryShoot(player, now) {
     target.respawnAt = now + 2800;
     target.input = { forward: false, backward: false, left: false, right: false, x: 0, y: 0 };
     player.kills += 1;
-    player.socket.room.scores[player.team] += 1;
+    room.scores[player.team] += 1;
   }
-  send(player.socket, { type: "hit", hp: target.hp, eliminated: target.dead });
+  if (player.socket) send(player.socket, { type: "hit", hp: target.hp, eliminated: target.dead });
 }
 
 function respawn(player) {
-  const room = player.socket.room;
+  const room = player.room;
   player.dead = false;
   player.hp = 100;
   player.ammo = player.weapon === 0 ? 30 : 8;
@@ -252,12 +283,37 @@ function respawn(player) {
   player.z = player.team === "blue" ? -18 : 18;
   player.y = 1.65;
   player.pitch = 0;
-  player.yaw = player.team === "blue" ? 0 : Math.PI;
+  player.yaw = player.team === "blue" ? Math.PI : 0;
   player.verticalVelocity = 0;
   player.onGround = true;
   player.reloadAt = 0;
   player.respawnAt = 0;
-  player.socket.room = room;
+  player.room = room;
+}
+
+function updateBot(room, bot, now) {
+  if (bot.dead || bot.reloadAt > now) return;
+  let target = null;
+  let nearest = Infinity;
+  for (const player of room.players.values()) {
+    if (player.isBot || player.dead || player.team === bot.team) continue;
+    const distance = Math.hypot(player.x - bot.x, player.z - bot.z);
+    if (distance < nearest) {
+      nearest = distance;
+      target = player;
+    }
+  }
+  if (!target || nearest > 35) return;
+  const dx = target.x - bot.x;
+  const dz = target.z - bot.z;
+  bot.yaw = Math.atan2(-dx, -dz);
+  bot.pitch = Math.atan2(target.y - bot.y, nearest);
+  if (nearest > 11) {
+    bot.input.forward = true;
+  } else {
+    bot.input.forward = false;
+    tryShoot(bot, now);
+  }
 }
 
 function tick() {
@@ -271,6 +327,7 @@ function tick() {
         continue;
       }
 
+      if (player.isBot) updateBot(room, player, now);
       const { input } = player;
       let forward = Number(input.forward) - Number(input.backward) + input.y;
       let right = Number(input.right) - Number(input.left) + input.x;
@@ -342,8 +399,12 @@ webSockets.on("connection", (socket) => {
     if (!player) return;
     const room = socket.room;
     room.players.delete(player.id);
-    if (room.players.size === 0) rooms.delete(room.id);
-    else broadcast(room);
+    const humans = [...room.players.values()].filter((current) => !current.isBot);
+    if (humans.length === 0) rooms.delete(room.id);
+    else {
+    if (humans.length === 1) addTrainingBot(room, humans[0]);
+    broadcast(room);
+    }
   });
 });
 
