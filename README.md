@@ -26,7 +26,7 @@ The production server listens on port 3000 by default; set `PORT` to change it. 
 
 Open the same URL on multiple devices to join the `arena` room. Rooms can be selected with `?room=your-room`; an optional display name can be set with `?name=Pilot`.
 
-- **Touch:** rotate the phone to aim at the single enemy marker. The green **TARGET LOCKED · SHOOT TO DAMAGE** label confirms a shot will hit; then hold SHOOT. If motion aiming is unavailable, drag the right half to aim. Use RELOAD and SWAP as needed; there is no movement joystick.
+- **Touch:** rotate the phone to aim at the single virtual enemy marker. The green **LOCKED · 1M AIM ASSIST · SHOOT** label confirms a shot will hit; then hold SHOOT. The 1-meter assist is entirely within the game and does not detect or target real people. If motion aiming is unavailable, drag the right half to aim. Use RELOAD and SWAP as needed; there is no movement joystick.
 - **Desktop:** click the camera view to capture the mouse; move the mouse to aim; hold the left mouse button to fire; R reloads and Q switches weapons.
 - The settings panel offers adjustable aim sensitivity and front/rear camera selection. Opponents appear as lightweight 2D HUD markers over the live camera view.
 - **Invite friends:** tap the QR-code button in the top-right corner to show a scannable link for the current room. Friends can scan it or use **Copy Link** / **Share** to join that same room.
@@ -49,4 +49,4 @@ The blueprint selects Render's free service. Free services can sleep when idle a
 
 ## Browser and device checks
 
-The interface supports responsive landscape tablet/phone layouts, portrait play with a rotation suggestion, safe-area insets, front/rear camera switching, device-motion aiming where permitted, and touch-drag fallback. The HUD shows one enemy marker and confirms when it is locked; the server validates locked targets, and hit notifications display damage dealt and remaining HP. Damage received is shown over the player's health bar. Verify actual iOS Safari, Android Chrome/Samsung Internet, and two-device play with physical cameras on hosted HTTPS before release; physical devices are not available in this development environment.
+The interface supports responsive landscape tablet/phone layouts, portrait play with a rotation suggestion, safe-area insets, front/rear camera switching, device-motion aiming where permitted, and touch-drag fallback. The HUD shows one virtual enemy marker and confirms when it is locked; the server validates locked targets with a 1-meter virtual aim-assist zone, and hit notifications display damage dealt and remaining HP. The camera feed is not used to detect or target real people. Damage received is shown over the player's health bar. Verify actual iOS Safari, Android Chrome/Samsung Internet, and two-device play with physical cameras on hosted HTTPS before release; physical devices are not available in this development environment.

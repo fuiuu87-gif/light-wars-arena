@@ -10,6 +10,8 @@ const rooms = new Map();
 const MATCH_SECONDS = 8 * 60;
 const TICK_MS = 50;
 const ARENA_EDGE = 27.5;
+const BASE_LOCK_CONE = 16 * Math.PI / 180;
+const AIM_ASSIST_METERS = 1;
 
 const mimeTypes = {
   ".css": "text/css; charset=utf-8",
@@ -274,8 +276,8 @@ function tryShoot(player, now, requestedTargetId) {
       const targetPitch = Math.atan2(dy, distance);
       const yawError = Math.atan2(Math.sin(bearing - player.yaw), Math.cos(bearing - player.yaw));
       const pitchError = targetPitch - player.pitch;
-      const lockCone = 12 * Math.PI / 180;
-      if (distance <= 42 && Math.abs(yawError) <= lockCone && Math.abs(pitchError) <= lockCone) {
+      const lockAngle = BASE_LOCK_CONE + Math.atan2(AIM_ASSIST_METERS, distance);
+      if (distance <= 42 && Math.abs(yawError) <= lockAngle && Math.abs(pitchError) <= lockAngle) {
         target = requestedTarget;
         nearest = distance;
       }

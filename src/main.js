@@ -11,7 +11,8 @@ const mobileDevice = matchMedia("(any-pointer: coarse)").matches || /iPad|iPhone
 const look = { yaw: 0, pitch: 0 };
 const targetMarkers = new Map();
 const defaultWeaponLabels = ["PULSE RIFLE", "SCATTER BLASTER"];
-const lockCone = 12 * Math.PI / 180;
+const baseLockCone = 16 * Math.PI / 180;
+const aimAssistMeters = 1;
 
 let socket;
 let playerId = null;
@@ -210,10 +211,11 @@ function updateTargets(players) {
     return;
   }
   const { enemy, distance, relativeYaw, relativePitch } = target;
-  const locked = Math.abs(relativeYaw) <= lockCone && Math.abs(relativePitch) <= lockCone;
+  const lockAngle = baseLockCone + Math.atan2(aimAssistMeters, distance);
+  const locked = Math.abs(relativeYaw) <= lockAngle && Math.abs(relativePitch) <= lockAngle;
   currentTarget = { id: enemy.id, locked };
   $("target-status").hidden = true;
-  $("aim-status").textContent = locked ? "TARGET LOCKED · SHOOT TO DAMAGE" : "CENTER THE ENEMY TO LOCK";
+  $("aim-status").textContent = locked ? "LOCKED · 1M AIM ASSIST · SHOOT" : "AIM NEAR THE ENEMY TO LOCK";
   $("aim-status").className = `aim-status ${locked ? "locked" : ""}`;
   let marker = targetMarkers.get(enemy.id);
   if (!marker) {
@@ -226,7 +228,7 @@ function updateTargets(players) {
   marker.querySelector("b").textContent = enemy.name;
   marker.querySelector("small").textContent = locked
     ? `LOCKED · ${enemy.hp} HP · ${Math.round(distance)} m`
-    : `${enemy.hp} HP · ${Math.round(distance)} m · AIM TO LOCK`;
+    : `${enemy.hp} HP · ${Math.round(distance)} m · AIM CLOSER`;
 }
 
 function sendInput(now) {
